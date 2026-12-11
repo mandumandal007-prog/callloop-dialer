@@ -1,10 +1,11 @@
+# trigger v1.2.1
 name: Apply source archive
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
-      - '.github/workflows/3-apply-source.yml'
+      - '.github/workflows/apply-source.yml'
 permissions:
   contents: write
   actions: write
@@ -13,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract archive over the repository
+      - name: Extract newest archive over the repository
         run: |
           set -e
           ZIP=$(ls -1t _src/*.zip | head -1)
@@ -21,17 +22,16 @@ jobs:
           rm -rf /tmp/src && mkdir -p /tmp/src
           unzip -q "$ZIP" -d /tmp/src
           ROOT=$(find /tmp/src -maxdepth 1 -mindepth 1 -type d | head -1)
-          echo "root=$ROOT"
           rsync -a --exclude .git --exclude .github "$ROOT"/ ./
           rm -rf _src
-      - name: Commit the applied source
+      - name: Commit
         run: |
           git config user.name "mandumandal007-prog"
           git config user.email "mandumandal007-prog@users.noreply.github.com"
           git add -A
           git status --short
-          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "CallLoopDialer source update v3 final"; git push origin HEAD:main; fi
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "Source update"; git push origin HEAD:main; fi
       - name: Start the APK build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build-apk.yml --ref main
+        run: gh workflow run build.yml --ref main
