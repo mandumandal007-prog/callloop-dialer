@@ -19,13 +19,13 @@ jobs:
           unzip -q "_src/1-cl-source-1.1.0.zip" -d /tmp/src
           ROOT=$(find /tmp/src -maxdepth 1 -mindepth 1 -type d | head -1)
           echo "root=$ROOT"
-          rsync -a --exclude .git --exclude '.github/workflows/apply-source.yml' "$ROOT"/ ./
+          rsync -a --exclude .git --exclude .github "$ROOT"/ ./
           mv -f signing/2-callloop-release.jks.b64 signing/callloop-release.jks.b64
           rm -rf _src
-          rm -f .github/workflows/3-apply-source.yml
       - name: Commit the applied source
         run: |
           git config user.name "mandumandal007-prog"
           git config user.email "mandumandal007-prog@users.noreply.github.com"
           git add -A
+          git status --short
           if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "CallLoopDialer 1.1.0 source update"; git push origin HEAD:main; fi
