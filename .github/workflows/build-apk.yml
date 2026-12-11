@@ -1,9 +1,12 @@
-name: Build Call Loop Dialer APK
+name: Build and release Call Loop Dialer APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,11 +26,36 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Decode release signing key
+        run: base64 --decode signing/callloop-release.jks.b64 > "$RUNNER_TEMP/callloop-release.jks"
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: CallLoopDialer-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Build signed release APK
+        env:
+          SIGNING_KEYSTORE_FILE: ${{ runner.temp }}/callloop-release.jks
+          SIGNING_STORE_PASSWORD: ClLoop2026#Rel
+          SIGNING_KEY_ALIAS: callloop
+          SIGNING_KEY_PASSWORD: ClLoop2026#Rel
+        run: gradle assembleRelease
+
+      - name: Publish public release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "$TAG" --generate-notes
+          fi
+
+      - name: Download the public release APK and verify it
+        run: |
+          TAG="v$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk"
+          curl --fail --location --silent --show-error "$URL" --output "$RUNNER_TEMP/public-release.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          "$AAPT" dump badging "$RUNNER_TEMP/public-release.apk" | tee "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.instinct.callloop' versionCode='2' versionName='1.1.0'" "$RUNNER_TEMP/badging.txt"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify "$RUNNER_TEMP/public-release.apk"
