@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.telecom.TelecomManager
 import androidx.core.content.ContextCompat
+import com.instinct.callloop.CallLoopApp
 import com.instinct.callloop.data.PreferencesManager
 import com.instinct.callloop.model.LoopConfig
 import com.instinct.callloop.model.LoopRuntimeState
@@ -42,9 +43,13 @@ class CallLoopService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        prefs = PreferencesManager.getInstance(this)
-        NotificationHelper.createChannels(this)
-        bindCallManagerHooks()
+        try {
+            prefs = PreferencesManager.getInstance(this)
+            NotificationHelper.createChannels(this)
+            bindCallManagerHooks()
+        } catch (t: Throwable) {
+            CallLoopApp.saveCrashLog(this, t)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

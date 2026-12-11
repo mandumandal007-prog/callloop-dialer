@@ -13,6 +13,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.instinct.callloop.data.PreferencesManager
 import com.instinct.callloop.service.CallLoopService
@@ -24,11 +31,13 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var prefs: PreferencesManager
     private var isDefaultDialer by mutableStateOf(false)
+    private var lastCrashLog by mutableStateOf<String?>(null)
 
     private val defaultDialerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         isDefaultDialer = DialerRoleHelper.isDefaultDialer(this)
+        lastCrashLog = CallLoopApp.readCrashLog(this)
     }
 
     private val permissionLauncher = registerForActivityResult(
@@ -48,6 +57,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         prefs = PreferencesManager.getInstance(this)
         isDefaultDialer = DialerRoleHelper.isDefaultDialer(this)
+        lastCrashLog = CallLoopApp.readCrashLog(this)
 
         // If launched via tel: URI, pre-fill phone number
         intent?.data?.schemeSpecificPart?.takeIf { it.isNotBlank() }?.let { number ->
@@ -88,6 +98,31 @@ class MainActivity : ComponentActivity() {
                     },
                     onUpdateConfig = { updater -> prefs.updateConfig(updater) }
                 )
+
+                lastCrashLog?.let { crashText ->
+                    AlertDialog(
+                        onDismissRequest = {
+                            CallLoopApp.clearCrashLog(this@MainActivity)
+                            lastCrashLog = null
+                        },
+                        title = { Text("Last Crash Log") },
+                        text = {
+                            Text(
+                                text = crashText,
+                                fontSize = 11.sp,
+                                modifier = Modifier.verticalScroll(rememberScrollState())
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                CallLoopApp.clearCrashLog(this@MainActivity)
+                                lastCrashLog = null
+                            }) {
+                                Text("Clear & Close")
+                            }
+                        }
+                    )
+                }
             }
         }
     }
@@ -95,6 +130,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         isDefaultDialer = DialerRoleHelper.isDefaultDialer(this)
+        lastCrashLog = CallLoopApp.readCrashLog(this)
     }
 
     private fun requestNeededPermissionsAndStart() {

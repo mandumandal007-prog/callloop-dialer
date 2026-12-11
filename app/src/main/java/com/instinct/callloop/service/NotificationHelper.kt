@@ -15,6 +15,7 @@ import com.instinct.callloop.R
 import com.instinct.callloop.model.CallUiState
 import com.instinct.callloop.model.LoopRuntimeState
 import com.instinct.callloop.model.formatCountdown
+import com.instinct.callloop.telecom.CallManager
 
 object NotificationHelper {
 
@@ -52,6 +53,14 @@ object NotificationHelper {
         }
     }
 
+    fun repostLoopNotificationIfRunning(context: Context) {
+        val loopState = CallLoopService.runtimeState.value
+        val callState = CallManager.uiState.value
+        if (!loopState.isRunning && !callState.hasActiveCall) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.notify(NOTIF_ID_LOOP, buildLoopNotification(context, loopState, callState))
+    }
+
     fun buildLoopNotification(
         context: Context,
         loopState: LoopRuntimeState,
@@ -65,6 +74,7 @@ object NotificationHelper {
             else -> loopState.statusText
         }
 
+        // Tapping the notification body opens the in-call card (or MainActivity if no call)
         val contentIntent = PendingIntent.getActivity(
             context,
             0,
@@ -83,7 +93,6 @@ object NotificationHelper {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
         if (callState.hasActiveCall) {
-            // Jab call chalu ho: teen gol button - Mute/Unmute, Speaker, Cut
             val views = RemoteViews(context.packageName, R.layout.notification_active_call)
             val titleText = if (callState.displayNumber.isNotBlank()) {
                 "Call chalu hai • ${callState.displayNumber}"
@@ -93,7 +102,6 @@ object NotificationHelper {
             views.setTextViewText(R.id.tv_notif_title, titleText)
             views.setTextViewText(R.id.tv_notif_countdown, countdownLabel)
 
-            // Mute button state
             if (callState.isMuted) {
                 views.setInt(R.id.iv_notif_mute, "setBackgroundResource", R.drawable.bg_notif_circle_active)
                 views.setImageViewResource(R.id.iv_notif_mute, R.drawable.ic_mic_off)
@@ -104,36 +112,35 @@ object NotificationHelper {
                 views.setTextViewText(R.id.tv_notif_mute, "Mute")
             }
 
-            // Speaker button state (filled when ON)
             if (callState.isSpeakerOn) {
                 views.setInt(R.id.iv_notif_speaker, "setBackgroundResource", R.drawable.bg_notif_circle_active)
             } else {
                 views.setInt(R.id.iv_notif_speaker, "setBackgroundResource", R.drawable.bg_notif_circle)
             }
 
+            // RULE 1: All three buttons use BroadcastReceiver — never open any activity
             views.setOnClickPendingIntent(
                 R.id.btn_notif_mute,
-                serviceActionIntent(context, CallLoopService.ACTION_TOGGLE_MUTE, 101)
+                broadcastActionIntent(context, CallLoopService.ACTION_TOGGLE_MUTE, 101)
             )
             views.setOnClickPendingIntent(
                 R.id.btn_notif_speaker,
-                serviceActionIntent(context, CallLoopService.ACTION_TOGGLE_SPEAKER, 102)
+                broadcastActionIntent(context, CallLoopService.ACTION_TOGGLE_SPEAKER, 102)
             )
             views.setOnClickPendingIntent(
                 R.id.btn_notif_cut,
-                serviceActionIntent(context, CallLoopService.ACTION_CUT_CALL, 103)
+                broadcastActionIntent(context, CallLoopService.ACTION_CUT_CALL, 103)
             )
 
             builder.setCustomContentView(views)
             builder.setCustomBigContentView(views)
         } else {
-            // Jab loop ruka ho (agli call ka wait): sirf ek STOP button + countdown
             val views = RemoteViews(context.packageName, R.layout.notification_waiting)
             views.setTextViewText(R.id.tv_wait_title, "Call Loop chalu hai")
             views.setTextViewText(R.id.tv_wait_countdown, countdownLabel)
             views.setOnClickPendingIntent(
                 R.id.btn_notif_stop,
-                serviceActionIntent(context, CallLoopService.ACTION_STOP_LOOP, 104)
+                broadcastActionIntent(context, CallLoopService.ACTION_STOP_LOOP, 104)
             )
 
             builder.setCustomContentView(views)
@@ -144,12 +151,21 @@ object NotificationHelper {
     }
 
     /**
-     * RULE 5: Call aane par kabhi full screen na khule.
-     * Sirf upar notification banner aaye, Answer aur Decline ke saath.
+     * RULE 2: Incoming calls show a heads-up notification with Answer and Decline.
+     * No full-screen intent.
      */
     fun showIncomingCallBanner(context: Context, callerNumber: String) {
-        val answerIntent = serviceActionIntent(context, CallLoopService.ACTION_ANSWER_INCOMING, 201)
-        val declineIntent = serviceActionIntent(context, CallLoopService.ACTION_DECLINE_INCOMING, 202)
+        val answerIntent = broadcastActionIntent(context, CallLoopService.ACTION_ANSWER_INCOMING, 201)
+        val declineIntent = broadcastActionIntent(context, CallLoopService.ACTION_DECLINE_INCOMING, 202)
+
+        val tapIntent = PendingIntent.getActivity(
+            context,
+            203,
+            Intent(context, CallActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_INCOMING_BANNER)
             .setSmallIcon(R.drawable.ic_phone)
@@ -159,7 +175,8 @@ object NotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setAutoCancel(false)
-            // Intentionally NO setFullScreenIntent(...) so screen never pops open automatically!
+            .setContentIntent(tapIntent)
+            // Intentionally NO setFullScreenIntent(...)
             .addAction(R.drawable.ic_phone, "Answer", answerIntent)
             .addAction(R.drawable.ic_call_end, "Decline", declineIntent)
             .build()
@@ -173,11 +190,11 @@ object NotificationHelper {
         nm?.cancel(NOTIF_ID_INCOMING)
     }
 
-    private fun serviceActionIntent(context: Context, action: String, reqCode: Int): PendingIntent {
-        val intent = Intent(context, CallLoopService::class.java).apply {
+    private fun broadcastActionIntent(context: Context, action: String, reqCode: Int): PendingIntent {
+        val intent = Intent(context, NotificationActionReceiver::class.java).apply {
             this.action = action
         }
-        return PendingIntent.getService(
+        return PendingIntent.getBroadcast(
             context,
             reqCode,
             intent,

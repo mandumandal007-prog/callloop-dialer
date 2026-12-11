@@ -353,45 +353,15 @@ fun MainScreen(
                 )
             }
 
-            // 5. Screen Behavior (Section 6: Saaf Naam + 1-line Hinglish Note)
+            // 5. Screen Behavior (Rule 4: Fixed single line — Calls: notification only)
             SectionCard {
-                Text(
-                    text = "Loop ke waqt app ki screen",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
-                        selected = config.loopScreenMode == LoopScreenMode.FULL_CARD,
-                        onClick = { onUpdateConfig { it.copy(loopScreenMode = LoopScreenMode.FULL_CARD) } },
-                        label = { Text("Full card") }
-                    )
-                    FilterChip(
-                        selected = config.loopScreenMode == LoopScreenMode.NOTIFICATION_ONLY,
-                        onClick = { onUpdateConfig { it.copy(loopScreenMode = LoopScreenMode.NOTIFICATION_ONLY) } },
-                        label = { Text("Sirf notification") }
-                    )
-                }
-                Text(
-                    text = "Sirf loop ki apni call screen ke liye — Full card par call UI khulega, warna sirf notification.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 12.dp),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                )
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Call aane par",
+                        text = "Calls: notification only",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -401,7 +371,7 @@ fun MainScreen(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = "Hamesha sirf notification",
+                            text = "Fixed",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -410,7 +380,7 @@ fun MainScreen(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Incoming call par full screen kabhi apne aap nahi khulegi, sirf upar banner aayega.",
+                    text = "In-call card khud nahi khulta — notification par tap karne par hi khulega.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

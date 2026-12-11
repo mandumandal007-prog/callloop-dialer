@@ -5,7 +5,7 @@
         android:name="android.hardware.telephony"
         android:required="false" />
 
-    <!-- Core Calling, State & Log Permissions -->
+    <!-- Core Calling, State & Log Permissions (NO USE_FULL_SCREEN_INTENT) -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -27,7 +27,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CallLoopDialer">
 
-        <!-- Main Activity (also declares DIAL intent filter so Android allows Default Dialer role) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -55,13 +54,11 @@
             </intent-filter>
         </activity>
 
-        <!-- In-Call Screen (Only opened for loop outgoing calls when 'Full card' mode is selected) -->
+        <!-- In-Call Screen: opens ONLY when user taps the notification -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
             android:launchMode="singleTop"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
             android:excludeFromRecents="true" />
 
         <!-- Telecom InCallService (Active when app is Default Dialer) -->
@@ -85,6 +82,11 @@
             android:name=".service.CallLoopService"
             android:exported="false"
             android:foregroundServiceType="phoneCall" />
+
+        <!-- Notification button actions receiver (never opens an activity) -->
+        <receiver
+            android:name=".service.NotificationActionReceiver"
+            android:exported="false" />
 
         <!-- Restart loop after device reboot if enabled -->
         <receiver
