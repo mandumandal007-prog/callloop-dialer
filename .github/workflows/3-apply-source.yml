@@ -12,11 +12,13 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/src && mkdir -p /tmp/src
-          unzip -q _src/callloop-1.1.0.zip -d /tmp/src
+          unzip -q "_src/1-cl-source-1.1.0.zip" -d /tmp/src
           ROOT=$(find /tmp/src -maxdepth 1 -mindepth 1 -type d | head -1)
           echo "root=$ROOT"
-          rsync -a --exclude .git "$ROOT"/ ./
+          rsync -a --exclude .git --exclude '.github/workflows/apply-source.yml' "$ROOT"/ ./
+          mv -f signing/2-callloop-release.jks.b64 signing/callloop-release.jks.b64
           rm -rf _src
+          rm -f .github/workflows/3-apply-source.yml
       - name: Commit the applied source
         run: |
           git config user.name "mandumandal007-prog"
