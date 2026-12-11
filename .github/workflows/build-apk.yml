@@ -56,6 +56,9 @@ jobs:
           curl --fail --location --silent --show-error "$URL" --output "$RUNNER_TEMP/public-release.apk"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           "$AAPT" dump badging "$RUNNER_TEMP/public-release.apk" | tee "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.instinct.callloop' versionCode='2' versionName='1.1.0'" "$RUNNER_TEMP/badging.txt"
+          CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          echo "expecting versionCode=$CODE versionName=$NAME"
+          grep -F "package: name='com.instinct.callloop' versionCode='$CODE' versionName='$NAME'" "$RUNNER_TEMP/badging.txt"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$APKSIGNER" verify "$RUNNER_TEMP/public-release.apk"
