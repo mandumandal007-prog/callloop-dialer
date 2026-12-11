@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.AddCall
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.FiberManualRecord
@@ -281,7 +281,7 @@ fun InCallScreen(
                         }
                     )
                     RoundActionButton(
-                        icon = Icons.Rounded.Call,
+                        icon = Icons.Rounded.AddCall,
                         label = "Add call",
                         isActive = false,
                         onClick = {
@@ -297,8 +297,11 @@ fun InCallScreen(
                         onClick = {
                             honestNoticeTitle = "Call & Loop Info"
                             honestNoticeBody =
-                                "Active calls: ${callState.activeCallCount}\n" +
-                                    "Loop status: ${if (loopState.isRunning) "ON (Call #${loopState.callCount})" else "OFF"}\n\n" +
+                                "Active calls: ${callState.activeCallCount}
+" +
+                                    "Loop status: ${if (loopState.isRunning) "ON (Call #${loopState.callCount})" else "OFF"}
+
+" +
                                     "Note: Recording aur Video upgrade Android restriction ki wajah se sirf system dialer me hi chalti hai."
                         }
                     )

@@ -71,11 +71,11 @@ class CallLoopService : Service() {
                 refreshNotification()
             }
             ACTION_ANSWER_INCOMING -> {
-                CallManager.answerIncomingCall()
+                CallManager.answerIncomingCall(this)
                 refreshNotification()
             }
             ACTION_DECLINE_INCOMING -> {
-                CallManager.declineIncomingCall()
+                CallManager.declineIncomingCall(this)
                 refreshNotification()
             }
             ACTION_REFRESH_NOTIFICATION -> refreshNotification()

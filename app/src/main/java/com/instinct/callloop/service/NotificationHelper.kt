@@ -20,7 +20,7 @@ import com.instinct.callloop.telecom.CallManager
 object NotificationHelper {
 
     const val CHANNEL_LOOP_ONGOING = "call_loop_ongoing_channel"
-    const val CHANNEL_INCOMING_BANNER = "incoming_call_banner_channel"
+    const val CHANNEL_INCOMING_BANNER = "incoming_call_banner_channel_v2"
 
     const val NOTIF_ID_LOOP = 1001
     const val NOTIF_ID_INCOMING = 1002
@@ -38,13 +38,15 @@ object NotificationHelper {
                 setShowBadge(false)
             }
 
+            // High-importance heads-up banner; ringtone & vibration are played by IncomingRinger
             val incoming = NotificationChannel(
                 CHANNEL_INCOMING_BANNER,
                 "Incoming Call Banner",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Call aane par upar notification banner (full screen nahi khulta)"
-                enableVibration(true)
+                description = "Incoming call banner with Green Answer and Red Decline"
+                setSound(null, null)
+                enableVibration(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
 
@@ -54,10 +56,13 @@ object NotificationHelper {
     }
 
     fun repostLoopNotificationIfRunning(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
         val loopState = CallLoopService.runtimeState.value
         val callState = CallManager.uiState.value
-        if (!loopState.isRunning && !callState.hasActiveCall) return
-        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!loopState.isRunning && !callState.hasActiveCall) {
+            nm.cancel(NOTIF_ID_LOOP)
+            return
+        }
         nm.notify(NOTIF_ID_LOOP, buildLoopNotification(context, loopState, callState))
     }
 
@@ -71,10 +76,10 @@ object NotificationHelper {
             loopState.isWaitingForData -> "Data band hai — wait kar raha hai"
             loopState.secondsRemaining > 0 ->
                 "Agli call ${formatCountdown(loopState.secondsRemaining)} me (#${loopState.callCount + 1})"
-            else -> loopState.statusText
+            loopState.isRunning -> loopState.statusText
+            else -> "Tap to open call screen"
         }
 
-        // Tapping the notification body opens the in-call card (or MainActivity if no call)
         val contentIntent = PendingIntent.getActivity(
             context,
             0,
@@ -118,7 +123,6 @@ object NotificationHelper {
                 views.setInt(R.id.iv_notif_speaker, "setBackgroundResource", R.drawable.bg_notif_circle)
             }
 
-            // RULE 1: All three buttons use BroadcastReceiver — never open any activity
             views.setOnClickPendingIntent(
                 R.id.btn_notif_mute,
                 broadcastActionIntent(context, CallLoopService.ACTION_TOGGLE_MUTE, 101)
@@ -151,8 +155,8 @@ object NotificationHelper {
     }
 
     /**
-     * RULE 2: Incoming calls show a heads-up notification with Answer and Decline.
-     * No full-screen intent.
+     * Incoming call heads-up notification with Green Answer & Red Decline buttons.
+     * Never opens full screen automatically.
      */
     fun showIncomingCallBanner(context: Context, callerNumber: String) {
         val answerIntent = broadcastActionIntent(context, CallLoopService.ACTION_ANSWER_INCOMING, 201)
@@ -167,18 +171,23 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val views = RemoteViews(context.packageName, R.layout.notification_incoming_call)
+        views.setTextViewText(R.id.tv_incoming_number, callerNumber)
+        views.setOnClickPendingIntent(R.id.btn_incoming_answer, answerIntent)
+        views.setOnClickPendingIntent(R.id.btn_incoming_decline, declineIntent)
+
         val notification = NotificationCompat.Builder(context, CHANNEL_INCOMING_BANNER)
             .setSmallIcon(R.drawable.ic_phone)
-            .setContentTitle("Incoming call")
-            .setContentText(callerNumber)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(tapIntent)
+            .setCustomContentView(views)
+            .setCustomBigContentView(views)
+            .setCustomHeadsUpContentView(views)
             // Intentionally NO setFullScreenIntent(...)
-            .addAction(R.drawable.ic_phone, "Answer", answerIntent)
-            .addAction(R.drawable.ic_call_end, "Decline", declineIntent)
             .build()
 
         val nm = context.getSystemService(NotificationManager::class.java)

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.instinct.callloop.CallLoopApp
 import com.instinct.callloop.telecom.CallManager
+import com.instinct.callloop.telecom.IncomingRinger
 
 /**
  * Handles all notification button clicks without ever starting an Activity.
@@ -25,16 +26,19 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     NotificationHelper.repostLoopNotificationIfRunning(context)
                 }
                 CallLoopService.ACTION_CUT_CALL -> {
+                    IncomingRinger.stop(context)
                     CallManager.disconnectPrimaryCall()
                     NotificationHelper.repostLoopNotificationIfRunning(context)
                 }
                 CallLoopService.ACTION_ANSWER_INCOMING -> {
-                    CallManager.answerIncomingCall()
+                    IncomingRinger.stop(context)
+                    CallManager.answerIncomingCall(context)
                     NotificationHelper.dismissIncomingCallBanner(context)
                     NotificationHelper.repostLoopNotificationIfRunning(context)
                 }
                 CallLoopService.ACTION_DECLINE_INCOMING -> {
-                    CallManager.declineIncomingCall()
+                    IncomingRinger.stop(context)
+                    CallManager.declineIncomingCall(context)
                     NotificationHelper.dismissIncomingCallBanner(context)
                     NotificationHelper.repostLoopNotificationIfRunning(context)
                 }

@@ -20,6 +20,7 @@ class LoopInCallService : InCallService() {
 
     override fun onDestroy() {
         try {
+            IncomingRinger.stop(this)
             CallManager.detachService()
         } catch (t: Throwable) {
             CallLoopApp.saveCrashLog(this, t)
@@ -36,9 +37,10 @@ class LoopInCallService : InCallService() {
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                     call.details.callDirection == Call.Details.DIRECTION_INCOMING)
 
-            // RULE 2: Never open any screen by itself — notification only for both incoming and loop calls.
+            // Notification only for both incoming and loop calls (never auto-launch activity)
             if (isIncoming) {
                 val caller = call.details?.handle?.schemeSpecificPart ?: "Unknown Number"
+                IncomingRinger.start(this)
                 NotificationHelper.showIncomingCallBanner(this, caller)
             } else {
                 NotificationHelper.repostLoopNotificationIfRunning(this)
@@ -53,6 +55,7 @@ class LoopInCallService : InCallService() {
         try {
             CallManager.onCallRemoved(call)
             if (!CallManager.uiState.value.isIncomingRinging) {
+                IncomingRinger.stop(this)
                 NotificationHelper.dismissIncomingCallBanner(this)
             }
             NotificationHelper.repostLoopNotificationIfRunning(this)

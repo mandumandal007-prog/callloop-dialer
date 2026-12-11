@@ -1,6 +1,11 @@
 package com.instinct.callloop.telecom
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.telecom.TelecomManager
+import androidx.core.content.ContextCompat
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
@@ -80,6 +85,9 @@ object CallManager {
             override fun onStateChanged(c: Call, state: Int) {
                 if (c == loopOwnedCall && state == Call.STATE_ACTIVE) {
                     onLoopCallConnected?.invoke()
+                }
+                if (state != Call.STATE_RINGING && getRingingCall() == null) {
+                    inCallServiceRef?.get()?.let { IncomingRinger.stop(it) }
                 }
                 if (state == Call.STATE_DISCONNECTED) {
                     handleCallDisconnected(c)
@@ -173,14 +181,33 @@ object CallManager {
     /**
      * Answers incoming/waiting call.
      * Call Waiting rule: if another call is active, put it on hold first so user doesn't lose it.
+     * Includes TelecomManager.acceptRingingCall() fallback so Answer always works from notification.
      */
-    fun answerIncomingCall() {
-        val ringing = getRingingCall() ?: return
-        val existingActive = trackedCalls.firstOrNull {
-            it != ringing && it.state == Call.STATE_ACTIVE
+    fun answerIncomingCall(context: Context? = null) {
+        val ctx = context ?: inCallServiceRef?.get()
+        ctx?.let { IncomingRinger.stop(it) }
+
+        val ringing = getRingingCall()
+        if (ringing != null) {
+            val existingActive = trackedCalls.firstOrNull {
+                it != ringing && it.state == Call.STATE_ACTIVE
+            }
+            existingActive?.hold()
+            ringing.answer(VideoProfile.STATE_AUDIO_ONLY)
+        } else if (ctx != null) {
+            // Fallback via TelecomManager if InCallService call list was empty
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ANSWER_PHONE_CALLS)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                try {
+                    val tm = ctx.getSystemService(TelecomManager::class.java)
+                    @Suppress("DEPRECATION")
+                    tm?.acceptRingingCall()
+                } catch (_: Throwable) {
+                }
+            }
         }
-        existingActive?.hold()
-        ringing.answer(VideoProfile.STATE_AUDIO_ONLY)
+
         onIncomingCallDismissed?.invoke()
         publishState()
         onCallStateChanged?.invoke()
@@ -190,9 +217,26 @@ object CallManager {
      * Declines ONLY the incoming/waiting call.
      * Existing active call & loop remain untouched.
      */
-    fun declineIncomingCall() {
-        val ringing = getRingingCall() ?: return
-        ringing.reject(false, null)
+    fun declineIncomingCall(context: Context? = null) {
+        val ctx = context ?: inCallServiceRef?.get()
+        ctx?.let { IncomingRinger.stop(it) }
+
+        val ringing = getRingingCall()
+        if (ringing != null) {
+            ringing.reject(false, null)
+        } else if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ANSWER_PHONE_CALLS)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                try {
+                    val tm = ctx.getSystemService(TelecomManager::class.java)
+                    @Suppress("DEPRECATION")
+                    tm?.endCall()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
         onIncomingCallDismissed?.invoke()
         publishState()
         onCallStateChanged?.invoke()
@@ -239,6 +283,11 @@ object CallManager {
 
     private fun getRingingCall(): Call? {
         return trackedCalls.lastOrNull { it.state == Call.STATE_RINGING }
+            ?: incomingCalls.lastOrNull {
+                it.state == Call.STATE_RINGING ||
+                    it.state == Call.STATE_NEW ||
+                    it.state == Call.STATE_SELECT_PHONE_ACCOUNT
+            }
     }
 
     private fun getPrimaryNonRingingCall(): Call? {
