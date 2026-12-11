@@ -7,6 +7,7 @@ on:
       - '.github/workflows/3-apply-source.yml'
 permissions:
   contents: write
+  actions: write
 jobs:
   apply:
     runs-on: ubuntu-latest
@@ -15,12 +16,13 @@ jobs:
       - name: Extract archive over the repository
         run: |
           set -e
+          ZIP=$(ls -1t _src/*.zip | head -1)
+          echo "zip=$ZIP"
           rm -rf /tmp/src && mkdir -p /tmp/src
-          unzip -q "_src/1-cl-source-1.1.0.zip" -d /tmp/src
+          unzip -q "$ZIP" -d /tmp/src
           ROOT=$(find /tmp/src -maxdepth 1 -mindepth 1 -type d | head -1)
           echo "root=$ROOT"
           rsync -a --exclude .git --exclude .github "$ROOT"/ ./
-          mv -f signing/2-callloop-release.jks.b64 signing/callloop-release.jks.b64
           rm -rf _src
       - name: Commit the applied source
         run: |
@@ -28,4 +30,8 @@ jobs:
           git config user.email "mandumandal007-prog@users.noreply.github.com"
           git add -A
           git status --short
-          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "CallLoopDialer 1.1.0 source update"; git push origin HEAD:main; fi
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "CallLoopDialer 1.1.0 compile fixes"; git push origin HEAD:main; fi
+      - name: Start the APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-apk.yml --ref main
