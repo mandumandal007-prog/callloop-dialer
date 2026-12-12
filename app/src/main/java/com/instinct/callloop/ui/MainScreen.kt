@@ -34,7 +34,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -216,9 +215,13 @@ fun MainScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    OutlinedButton(
+                    Button(
                         onClick = onRequestDefaultDialer,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDefaultDialer) AccentGreen else MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White
+                        )
                     ) {
                         Text(if (isDefaultDialer) "Active" else "Set as default dialer")
                     }
@@ -367,13 +370,13 @@ fun MainScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        color = MaterialTheme.colorScheme.primary,
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
                             text = "Fixed",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }

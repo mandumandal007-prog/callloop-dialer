@@ -33,14 +33,15 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,264 +108,258 @@ fun InCallScreen(
         label = "pulseAlpha"
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgBrush)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        // =====================================================================
-        // TOP HEADER: Label + Pulse Ring + Big Number + Status Dot + Countdown
-        // =====================================================================
+    Box(modifier = Modifier.fillMaxSize().background(bgBrush)) {
         Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgBrush)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(top = 18.dp)
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = if (loopState.isRunning) "CALL LOOP" else "ACTIVE CALL",
-                color = AccentBlue,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
+            // =====================================================================
+            // TOP HEADER: Label + Pulse Ring + Big Number + Status Dot + Countdown
+            // =====================================================================
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 18.dp)
+            ) {
+                Text(
+                    text = if (loopState.isRunning) "CALL LOOP" else "ACTIVE CALL",
+                    color = AccentBlue,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.sp
+                )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            Box(contentAlignment = Alignment.Center) {
-                if (loopState.isRunning) {
-                    Box(
-                        modifier = Modifier
-                            .size(164.dp)
-                            .scale(pulseScale)
-                            .clip(CircleShape)
-                            .background(AccentBlue.copy(alpha = pulseAlpha))
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(124.dp)
-                            .clip(CircleShape)
-                            .background(AccentBlue.copy(alpha = 0.08f))
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = callState.displayNumber.ifBlank { "Dialing..." },
-                        color = Color.White,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val statusLabel = when (callState.callState) {
-                        SimpleCallState.DIALING -> "Call lag rahi hai..."
-                        SimpleCallState.HOLDING -> "Call hold par hai"
-                        SimpleCallState.ACTIVE -> "Call chalu hai"
-                        else -> "Call chalu hai"
-                    }
-                    val dotColor = when (callState.callState) {
-                        SimpleCallState.HOLDING -> Color(0xFFF59E0B)
-                        else -> AccentGreen
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (loopState.isRunning) {
                         Box(
                             modifier = Modifier
-                                .size(9.dp)
+                                .size(164.dp)
+                                .scale(pulseScale)
                                 .clip(CircleShape)
-                                .background(dotColor)
+                                .background(AccentBlue.copy(alpha = pulseAlpha))
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = statusLabel,
-                            color = Color(0xFFE2E8F0),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium
+                        Box(
+                            modifier = Modifier
+                                .size(124.dp)
+                                .clip(CircleShape)
+                                .background(AccentBlue.copy(alpha = 0.08f))
                         )
                     }
 
-                    if (loopState.isRunning) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        val nextText = if (loopState.secondsRemaining > 0) {
-                            "Agli call ${formatCountdown(loopState.secondsRemaining)} me (#${loopState.callCount + 1})"
-                        } else {
-                            loopState.statusText
-                        }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = nextText,
-                            color = AccentBlue,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = callState.displayNumber.ifBlank { "Dialing..." },
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val statusLabel = when (callState.callState) {
+                            SimpleCallState.DIALING -> "Call lag rahi hai..."
+                            SimpleCallState.HOLDING -> "Call hold par hai"
+                            SimpleCallState.ACTIVE -> "Call chalu hai"
+                            else -> "Call chalu hai"
+                        }
+                        val dotColor = when (callState.callState) {
+                            SimpleCallState.HOLDING -> Color(0xFFF59E0B)
+                            else -> AccentGreen
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = statusLabel,
+                                color = Color(0xFFE2E8F0),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        if (loopState.isRunning) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            val nextText = if (loopState.secondsRemaining > 0) {
+                                "Agli call ${formatCountdown(loopState.secondsRemaining)} me (#${loopState.callCount + 1})"
+                            } else {
+                                loopState.statusText
+                            }
+                            Text(
+                                text = nextText,
+                                color = AccentBlue,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // =====================================================================
+            // MIDDLE: EITHER 8-BUTTON GRID (2 LINES OF 4) OR IN-CALL DTMF KEYPAD
+            // =====================================================================
+            if (showKeypad) {
+                InCallKeypad(
+                    enteredDigits = dtmfEntered,
+                    onDigitClick = { digit ->
+                        dtmfEntered += digit
+                        onDtmfDigit(digit)
+                    },
+                    onClose = { showKeypad = false }
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    // Line 1: Mute, Speaker, Keypad, Hold
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        RoundActionButton(
+                            icon = if (callState.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            label = if (callState.isMuted) "Unmute" else "Mute",
+                            isActive = callState.isMuted,
+                            onClick = onToggleMute
+                        )
+                        RoundActionButton(
+                            icon = Icons.Rounded.VolumeUp,
+                            label = "Speaker",
+                            isActive = callState.isSpeakerOn,
+                            onClick = onToggleSpeaker
+                        )
+                        RoundActionButton(
+                            icon = Icons.Rounded.Dialpad,
+                            label = "Keypad",
+                            isActive = showKeypad,
+                            onClick = { showKeypad = true }
+                        )
+                        RoundActionButton(
+                            icon = Icons.Rounded.Pause,
+                            label = "Hold",
+                            isActive = callState.isOnHold,
+                            onClick = onToggleHold
+                        )
+                    }
+
+                    // Line 2: Recording, Video, Add call, More (Honest system-dialer explanations)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        RoundActionButton(
+                            icon = Icons.Rounded.FiberManualRecord,
+                            label = "Recording",
+                            isActive = false,
+                            onClick = {
+                                honestNoticeTitle = "Call Recording"
+                                honestNoticeBody =
+                                    "Android 10 ke baad kisi bhi third-party app ke liye call recording band hai. Call record karne ke liye phone ka system dialer chahiye."
+                            }
+                        )
+                        RoundActionButton(
+                            icon = Icons.Rounded.Videocam,
+                            label = "Video",
+                            isActive = false,
+                            onClick = {
+                                honestNoticeTitle = "Video Call"
+                                honestNoticeBody =
+                                    "Chalu voice call ke beech video add nahi ho sakta. Video call ke liye system dialer ya alag video app chahiye."
+                            }
+                        )
+                        RoundActionButton(
+                            icon = Icons.Rounded.Call,
+                            label = "Add call",
+                            isActive = false,
+                            onClick = {
+                                honestNoticeTitle = "Add Call / Call Waiting"
+                                honestNoticeBody =
+                                    "Multi-call merge ke liye system dialer behtar hota hai. Call waiting ke liye aapki SIM (jaise Jio) ki line par Call Waiting ON hona zaroori hai — app khud on nahi kar sakta."
+                            }
+                        )
+                        RoundActionButton(
+                            icon = Icons.Rounded.MoreHoriz,
+                            label = "More",
+                            isActive = false,
+                            onClick = {
+                                honestNoticeTitle = "Call & Loop Info"
+                                honestNoticeBody =
+                                    "Active calls: ${callState.activeCallCount}\n" +
+                                        "Loop status: ${if (loopState.isRunning) "ON (Call #${loopState.callCount})" else "OFF"}\n\n" +
+                                        "Note: Recording aur Video upgrade Android restriction ki wajah se sirf system dialer me hi chalti hai."
+                            }
                         )
                     }
                 }
             }
-        }
 
-        // =====================================================================
-        // MIDDLE: EITHER 8-BUTTON GRID (2 LINES OF 4) OR IN-CALL DTMF KEYPAD
-        // =====================================================================
-        if (showKeypad) {
-            InCallKeypad(
-                enteredDigits = dtmfEntered,
-                onDigitClick = { digit ->
-                    dtmfEntered += digit
-                    onDtmfDigit(digit)
-                },
-                onClose = { showKeypad = false }
-            )
-        } else {
+            // =====================================================================
+            // BOTTOM: Bada Laal Cut Button (with soft red glow) + "Loop band karo"
+            // =====================================================================
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(bottom = 12.dp)
             ) {
-                // Line 1: Mute, Speaker, Keypad, Hold
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    RoundActionButton(
-                        icon = if (callState.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                        label = if (callState.isMuted) "Unmute" else "Mute",
-                        isActive = callState.isMuted,
-                        onClick = onToggleMute
-                    )
-                    RoundActionButton(
-                        icon = Icons.Rounded.VolumeUp,
-                        label = "Speaker",
-                        isActive = callState.isSpeakerOn,
-                        onClick = onToggleSpeaker
-                    )
-                    RoundActionButton(
-                        icon = Icons.Rounded.Dialpad,
-                        label = "Keypad",
-                        isActive = showKeypad,
-                        onClick = { showKeypad = true }
-                    )
-                    RoundActionButton(
-                        icon = Icons.Rounded.Pause,
-                        label = "Hold",
-                        isActive = callState.isOnHold,
-                        onClick = onToggleHold
-                    )
-                }
-
-                // Line 2: Recording, Video, Add call, More (Honest system-dialer explanations)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    RoundActionButton(
-                        icon = Icons.Rounded.FiberManualRecord,
-                        label = "Recording",
-                        isActive = false,
-                        onClick = {
-                            honestNoticeTitle = "Call Recording"
-                            honestNoticeBody =
-                                "Android 10 ke baad kisi bhi third-party app ke liye call recording band hai. Call record karne ke liye phone ka system dialer chahiye."
-                        }
-                    )
-                    RoundActionButton(
-                        icon = Icons.Rounded.Videocam,
-                        label = "Video",
-                        isActive = false,
-                        onClick = {
-                            honestNoticeTitle = "Video Call"
-                            honestNoticeBody =
-                                "Chalu voice call ke beech video add nahi ho sakta. Video call ke liye system dialer ya alag video app chahiye."
-                        }
-                    )
-                    RoundActionButton(
-                        icon = Icons.Rounded.Call,
-                        label = "Add call",
-                        isActive = false,
-                        onClick = {
-                            honestNoticeTitle = "Add Call / Call Waiting"
-                            honestNoticeBody =
-                                "Multi-call merge ke liye system dialer behtar hota hai. Call waiting ke liye aapki SIM (jaise Jio) ki line par Call Waiting ON hona zaroori hai — app khud on nahi kar sakta."
-                        }
-                    )
-                    RoundActionButton(
-                        icon = Icons.Rounded.MoreHoriz,
-                        label = "More",
-                        isActive = false,
-                        onClick = {
-                            honestNoticeTitle = "Call & Loop Info"
-                            honestNoticeBody =
-                                "Active calls: ${callState.activeCallCount}\n" +
-                                    "Loop status: ${if (loopState.isRunning) "ON (Call #${loopState.callCount})" else "OFF"}\n\n" +
-                                    "Note: Recording aur Video upgrade Android restriction ki wajah se sirf system dialer me hi chalti hai."
-                        }
-                    )
-                }
-            }
-        }
-
-        // =====================================================================
-        // BOTTOM: Bada Laal Cut Button (with soft red glow) + "Loop band karo"
-        // =====================================================================
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(bottom = 12.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                // Soft red glow halo
-                Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    DangerRed.copy(alpha = 0.42f),
-                                    DangerRed.copy(alpha = 0.0f)
+                Box(contentAlignment = Alignment.Center) {
+                    // Soft red glow halo
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        DangerRed.copy(alpha = 0.42f),
+                                        DangerRed.copy(alpha = 0.0f)
+                                    )
                                 )
                             )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(70.dp)
+                            .clip(CircleShape)
+                            .background(DangerRed)
+                            .clickable(onClick = onCutCall),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CallEnd,
+                            contentDescription = "Cut Call",
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp)
                         )
-                )
-                Box(
-                    modifier = Modifier
-                        .size(70.dp)
-                        .clip(CircleShape)
-                        .background(DangerRed)
-                        .clickable(onClick = onCutCall),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CallEnd,
-                        contentDescription = "Cut Call",
-                        tint = Color.White,
-                        modifier = Modifier.size(34.dp)
-                    )
+                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            if (loopState.isRunning) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF1E293B),
-                    border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.6f)),
-                    modifier = Modifier.clickable(onClick = onStopLoop)
-                ) {
-                    Text(
-                        text = "Stop loop",
-                        color = Color(0xFFFCA5A5),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp)
-                    )
-                }
             }
         }
+        if (loopState.isRunning) {
+            LoopStopPill(
+                onClick = onStopLoop,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp, end = 16.dp)
+            )
+        }
     }
+
 
     // Honest system-dialer explanation dialog
     if (honestNoticeTitle != null && honestNoticeBody != null) {
@@ -376,7 +371,7 @@ fun InCallScreen(
             title = { Text(honestNoticeTitle!!) },
             text = { Text(honestNoticeBody!!) },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     honestNoticeTitle = null
                     honestNoticeBody = null
                 }) {
@@ -424,6 +419,37 @@ private fun RoundActionButton(
             fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1
         )
+    }
+}
+
+@Composable
+private fun LoopStopPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = DangerRed,
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Stop,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Loop band karo",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
@@ -479,8 +505,11 @@ private fun InCallKeypad(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
-        TextButton(onClick = onClose) {
-            Text("Hide Keypad", color = AccentBlue)
+        Button(
+            onClick = onClose,
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("Hide Keypad")
         }
     }
 }
