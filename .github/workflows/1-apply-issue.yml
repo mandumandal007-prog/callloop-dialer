@@ -1,0 +1,105 @@
+name: Apply payload and dispatch build
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+concurrency:
+  group: apply-payload
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: startsWith(github.event.issue.title, 'BUILD ')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read request and collect payload parts
+        id: req
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body > /tmp/req.txt
+          gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 500 --json number,title,body > /tmp/issues.json
+          python3 - <<'PY'
+          import base64, hashlib, json, re, sys
+          req = {}
+          for line in open('/tmp/req.txt'):
+              line = line.strip()
+              if '=' in line and not line.startswith('#'):
+                  k, v = line.split('=', 1)
+                  req[k.strip()] = v.strip()
+          batch = req['batch']
+          issues = json.load(open('/tmp/issues.json'))
+          pat = re.compile(r'^PAYLOAD ' + re.escape(batch) + r' (\d+)/(\d+)$')
+          parts, total = [], None
+          for it in issues:
+              m = pat.match(it.get('title') or '')
+              if m:
+                  parts.append((int(m.group(1)), it.get('body') or ''))
+                  total = int(m.group(2))
+          if not parts:
+              sys.exit('no payload parts found for batch ' + batch)
+          parts.sort()
+          if len(parts) != total:
+              sys.exit('have %d of %s parts' % (len(parts), total))
+          b64 = ''.join(re.sub(r'\s+', '', b) for _, b in parts)
+          raw = base64.b64decode(b64)
+          got = hashlib.sha256(raw).hexdigest()
+          if got != req['sha256']:
+              sys.exit('sha256 mismatch: %s != %s' % (got, req['sha256']))
+          open('/tmp/payload.tar.gz', 'wb').write(raw)
+          print('payload ok: %d bytes, %d part(s)' % (len(raw), len(parts)))
+          with open('/tmp/req.env', 'w') as f:
+              for k, v in req.items():
+                  f.write('%s=%s\n' % (k, v))
+          PY
+          while IFS='=' read -r k v; do printf '%s=%s\n' "$k" "$v" >> "$GITHUB_OUTPUT"; done < /tmp/req.env
+
+      - name: Apply payload over the repository
+        run: |
+          set -euo pipefail
+          tar xzf /tmp/payload.tar.gz -C .
+          git config user.name "mandumandal007-prog"
+          git config user.email "mandumandal007-prog@users.noreply.github.com"
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "v${{ steps.req.outputs.version }}: payload from issue #${{ github.event.issue.number }}"
+            git push origin HEAD:main
+          fi
+
+      - name: Dispatch the build
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh workflow run "${{ steps.req.outputs.build_workflow }}" --ref main --repo "$GITHUB_REPOSITORY"
+          for i in $(seq 1 12); do
+            sleep 5
+            URL=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "${{ steps.req.outputs.build_workflow }}" --event workflow_dispatch --limit 1 --json url --jq '.[0].url' 2>/dev/null || true)
+            if [ -n "$URL" ] && [ "$URL" != "null" ]; then
+              echo "run=$URL" >> "$GITHUB_OUTPUT"
+              echo "$URL"
+              break
+            fi
+          done
+
+      - name: Comment the outcome
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment "${{ github.event.issue.number }}" --repo "$GITHUB_REPOSITORY" \
+            --body "payload: ${{ job.status }} / build run: ${{ steps.dispatch.outputs.run }}"
