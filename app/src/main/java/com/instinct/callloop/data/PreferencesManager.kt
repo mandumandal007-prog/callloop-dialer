@@ -37,7 +37,9 @@ class PreferencesManager(context: Context) {
             }.getOrDefault(LoopScreenMode.FULL_CARD),
             themeMode = runCatching {
                 ThemeMode.valueOf(prefs.getString(KEY_THEME_MODE, ThemeMode.DARK.name)!!)
-            }.getOrDefault(ThemeMode.DARK)
+            }.getOrDefault(ThemeMode.DARK),
+            commandBoxEnabled = prefs.getBoolean(KEY_COMMAND_BOX, false),
+            commandBoxText = prefs.getString(KEY_COMMAND_TEXT, "") ?: ""
         )
     }
 
@@ -61,6 +63,8 @@ class PreferencesManager(context: Context) {
             .putBoolean(KEY_AUTO_BOOT, c.autoStartOnBoot)
             .putString(KEY_LOOP_SCREEN_MODE, c.loopScreenMode.name)
             .putString(KEY_THEME_MODE, c.themeMode.name)
+            .putBoolean(KEY_COMMAND_BOX, c.commandBoxEnabled)
+            .putString(KEY_COMMAND_TEXT, c.commandBoxText)
             .apply()
     }
 
@@ -84,6 +88,8 @@ class PreferencesManager(context: Context) {
         private const val KEY_AUTO_BOOT = "auto_boot"
         private const val KEY_LOOP_SCREEN_MODE = "loop_screen_mode"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_COMMAND_BOX = "command_box"
+        private const val KEY_COMMAND_TEXT = "command_text"
         private const val KEY_WAS_RUNNING = "was_running"
 
         @Volatile

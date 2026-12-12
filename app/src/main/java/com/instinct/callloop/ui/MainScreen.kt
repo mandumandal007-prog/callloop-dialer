@@ -59,6 +59,7 @@ import com.instinct.callloop.model.LoopRuntimeState
 import com.instinct.callloop.model.LoopScreenMode
 import com.instinct.callloop.model.ThemeMode
 import com.instinct.callloop.model.TimerMode
+import com.instinct.callloop.command.CommandParser
 import com.instinct.callloop.model.formatCountdown
 import com.instinct.callloop.ui.theme.AccentGreen
 import com.instinct.callloop.ui.theme.DangerRed
@@ -67,6 +68,9 @@ import com.instinct.callloop.ui.theme.DarkBgMid
 import com.instinct.callloop.ui.theme.DarkBgTop
 import com.instinct.callloop.ui.theme.LightBgBottom
 import com.instinct.callloop.ui.theme.LightBgTop
+
+/** Parser keys this app can actually change. Others are dropped before the preview. */
+private val DIALER_COMMAND_KEYS = setOf("dataCheck", "autoCut", "mute", "speaker", "hold", "boot")
 
 @Composable
 fun MainScreen(
@@ -356,6 +360,13 @@ fun MainScreen(
                 )
             }
 
+            // 4b. Command Box (offline)
+            CommandBoxCard(
+                config = config,
+                loopState = loopState,
+                onUpdateConfig = onUpdateConfig
+            )
+
             // 5. Screen Behavior (Rule 4: Fixed single line — Calls: notification only)
             SectionCard {
                 Row(
@@ -486,5 +497,154 @@ private fun SettingSwitchRow(
             )
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun CommandBoxCard(
+    config: LoopConfig,
+    loopState: LoopRuntimeState,
+    onUpdateConfig: ((LoopConfig) -> LoopConfig) -> Unit
+) {
+    var text by remember { mutableStateOf(config.commandBoxText) }
+    var preview by remember { mutableStateOf<CommandParser.Result?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var noteIsError by remember { mutableStateOf(false) }
+
+    SectionCard {
+        Text(
+            text = "Command box (offline)",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = "Likh kar setting badlo. Sab kuch phone me hi hota hai - internet, key ya mic nahi lagta.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        SettingSwitchRow(
+            title = "Command box",
+            subtitle = "Hinglish command se number, interval, call limit, timer aur switches badlo",
+            checked = config.commandBoxEnabled,
+            onCheckedChange = { v -> onUpdateConfig { it.copy(commandBoxEnabled = v) } }
+        )
+
+        if (config.commandBoxEnabled) {
+            Spacer(modifier = Modifier.height(4.dp))
+            OutlinedTextField(
+                value = text,
+                onValueChange = { typed ->
+                    text = typed
+                    onUpdateConfig { it.copy(commandBoxText = typed) }
+                },
+                label = { Text("Command") },
+                placeholder = { Text("jaise: 1991 par har 5 minute, 10 call, speaker on") },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val parsed = CommandParser.parse(text)
+                    @Suppress("UNCHECKED_CAST")
+                    (parsed.switches as MutableMap<String, Boolean>).keys.retainAll(DIALER_COMMAND_KEYS)
+                    if (parsed.isEmpty) {
+                        preview = null
+                        noteIsError = true
+                        note = "samajh nahi aaya. Aise likho: 1991 par har 5 minute, 10 call, speaker on"
+                    } else {
+                        preview = parsed
+                        noteIsError = false
+                        note = "samajh gaya: " + parsed.summary()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Samajh lo")
+            }
+
+            note?.let { line ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (noteIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
+            }
+
+            if (preview != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val p = preview
+                            if (p == null) {
+                                Unit
+                            } else if (loopState.isRunning) {
+                                noteIsError = true
+                                note = "Loop chal raha hai - pehle band karo, phir setting lagao"
+                            } else {
+                                var c = config
+                                p.phone?.let { c = c.copy(phoneNumber = it) }
+                                p.gapValue?.let { gap ->
+                                    c = c.copy(
+                                        intervalMinutes = if (p.gapIsMinutes == true) gap else gap / 60.0
+                                    )
+                                }
+                                p.maxCalls?.let { calls -> c = c.copy(maxCalls = calls) }
+                                p.timerMode?.let { mode ->
+                                    c = c.copy(
+                                        timerMode = if (mode == 1) TimerMode.AFTER_CALL_END
+                                        else TimerMode.ON_CALL_START
+                                    )
+                                }
+                                p.switches.forEach { (key, value) ->
+                                    c = when (key) {
+                                        "dataCheck" -> c.copy(dataCheckEnabled = value)
+                                        "autoCut" -> c.copy(autoCutEnabled = value)
+                                        "mute" -> c.copy(autoMuteEnabled = value)
+                                        "speaker" -> c.copy(autoSpeakerEnabled = value)
+                                        "hold" -> c.copy(autoHoldEnabled = value)
+                                        "boot" -> c.copy(autoStartOnBoot = value)
+                                        else -> c
+                                    }
+                                }
+                                val done = p.summary()
+                                onUpdateConfig { c }
+                                preview = null
+                                noteIsError = false
+                                note = "lag gaya: " + done
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Apply")
+                    }
+                    Button(
+                        onClick = {
+                            preview = null
+                            note = null
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+            }
+        }
     }
 }

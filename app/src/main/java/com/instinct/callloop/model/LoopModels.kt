@@ -28,7 +28,9 @@ data class LoopConfig(
     val autoHoldEnabled: Boolean = false,
     val autoStartOnBoot: Boolean = false,
     val loopScreenMode: LoopScreenMode = LoopScreenMode.FULL_CARD,
-    val themeMode: ThemeMode = ThemeMode.DARK
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val commandBoxEnabled: Boolean = false,
+    val commandBoxText: String = ""
 )
 
 data class LoopRuntimeState(
