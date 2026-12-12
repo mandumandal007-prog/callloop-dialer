@@ -1,4 +1,4 @@
-# trigger v1.2.1
+# trigger v1.2.1b
 name: Apply source archive
 on:
   workflow_dispatch:
